@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YTGrab</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0a0f; --surface:#111118; --card:#16161f; --border:#1e1e2e;
+    --accent:#ff3b3b; --accent2:#ff7b3b; --green:#2ecc71; --blue:#3b82f6;
+    --text:#e8e8f0; --muted:#6b6b80;
+    --mono:'Space Mono',monospace; --sans:'DM Sans',sans-serif;
+    --r:12px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;display:flex;flex-direction:column;}
+  body::before{
+    content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(255,59,59,.022) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,59,59,.022) 1px,transparent 1px);
+    background-size:44px 44px;
+  }
+
+  /* ── header ── */
+  header{position:relative;z-index:10;padding:18px 40px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:rgba(10,10,15,.96);backdrop-filter:blur(20px);}
+  .logo{display:flex;align-items:center;gap:12px;}
+  .logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:9px;display:grid;place-items:center;font-size:16px;animation:gp 3s ease-in-out infinite;}
+  @keyframes gp{0%,100%{box-shadow:0 0 16px rgba(255,59,59,.3);}50%{box-shadow:0 0 28px rgba(255,59,59,.6);}}
+  .logo-text{font-family:var(--mono);font-size:19px;font-weight:700;}
+  .logo-text span{color:var(--accent);}
+  .hright{display:flex;align-items:center;gap:12px;}
+  .badge{font-family:var(--mono);font-size:10px;color:var(--green);background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.2);padding:4px 11px;border-radius:20px;letter-spacing:1px;}
+  .version{font-family:var(--mono);font-size:10px;color:var(--muted);}
+
+  /* ── main ── */
+  main{position:relative;z-index:5;max-width:860px;width:100%;margin:0 auto;padding:38px 20px 40px;flex:1;}
+
+  .slabel{font-family:var(--mono);font-size:10px;color:var(--accent);letter-spacing:2.5px;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:10px;}
+  .slabel::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent);}
+
+  /* url */
+  .url-wrap{margin-bottom:24px;}
+  .url-box{display:flex;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:5px 5px 5px 18px;transition:border-color .2s,box-shadow .2s;}
+  .url-box:focus-within{border-color:rgba(255,59,59,.5);box-shadow:0 0 24px rgba(255,59,59,.12);}
+  #url-input{flex:1;background:none;border:none;outline:none;color:var(--text);font-family:var(--mono);font-size:13px;}
+  #url-input::placeholder{color:var(--muted);}
+  .btn-fetch{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:8px;padding:11px 26px;font-family:var(--sans);font-weight:600;font-size:14px;cursor:pointer;transition:all .18s;white-space:nowrap;}
+  .btn-fetch:hover{transform:translateY(-1px);box-shadow:0 5px 18px rgba(255,59,59,.35);}
+  .btn-fetch:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;}
+
+  /* debug */
+  #dbg{background:#0c0c12;border:1px solid #1a1a28;border-radius:10px;padding:11px 14px;margin-bottom:18px;font-family:var(--mono);font-size:11px;color:#555;}
+  #dbg-out{max-height:130px;overflow-y:auto;line-height:1.8;}
+  .dbg-hd{display:flex;justify-content:space-between;margin-bottom:5px;}
+  .dbg-lbl{font-size:9px;color:#444;letter-spacing:2px;text-transform:uppercase;}
+  .dbg-tog{cursor:pointer;color:#444;font-size:10px;text-decoration:underline;}
+  .dok{color:#2ecc71;} .derr{color:#ff5555;} .dinf{color:#3b82f6;}
+
+  /* skeleton */
+  #skel{display:none;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-bottom:22px;}
+  .skrow{display:flex;gap:20px;}
+  .sk{background:linear-gradient(90deg,var(--surface) 25%,var(--border) 50%,var(--surface) 75%);background-size:200% 100%;animation:sk 1.5s infinite;border-radius:6px;}
+  @keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+  /* video card */
+  #vcard{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:22px;}
+  .vrow{display:flex;gap:18px;padding:18px;}
+  .thumb{flex-shrink:0;width:176px;height:99px;border-radius:8px;overflow:hidden;background:var(--border);position:relative;}
+  .thumb img{width:100%;height:100%;object-fit:cover;}
+  .tdur{position:absolute;bottom:5px;right:5px;background:rgba(0,0,0,.85);color:#fff;font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:4px;}
+  .vmeta{flex:1;min-width:0;}
+  .vtitle{font-size:14px;font-weight:600;line-height:1.45;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .vch{font-size:12px;color:var(--accent);font-weight:500;margin-bottom:9px;}
+  .vstats{display:flex;gap:14px;flex-wrap:wrap;}
+  .stat{font-size:11px;color:var(--muted);}
+  .stat b{color:var(--text);}
+
+  /* format section */
+  #fmt-section{margin-bottom:14px;}
+  .sec-hd{font-size:11px;font-weight:600;color:var(--text);margin-bottom:9px;display:flex;align-items:center;gap:7px;}
+  .sec-hd span{color:var(--muted);font-size:10px;font-weight:400;}
+
+  /* video grid */
+  .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px;margin-bottom:18px;}
+  .vcard{background:var(--surface);border:2px solid var(--border);border-radius:10px;padding:13px 14px;cursor:pointer;transition:all .14s;position:relative;}
+  .vcard:hover{border-color:rgba(255,59,59,.4);background:rgba(255,59,59,.04);}
+  .vcard.sel{border-color:var(--accent);background:rgba(255,59,59,.08);}
+  .vc-res{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--text);line-height:1;}
+  .vc-sub{font-size:10px;color:var(--muted);margin-top:3px;margin-bottom:8px;}
+  .vc-bot{display:flex;align-items:center;justify-content:space-between;}
+  .vc-sz{font-family:var(--mono);font-size:10px;color:var(--muted);}
+  .vbadge{font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;letter-spacing:.5px;}
+  .vbadge.hd{background:rgba(59,130,246,.18);color:#60a5fa;}
+  .vbadge.sd{background:rgba(107,107,128,.18);color:var(--muted);}
+  .vbadge.k4{background:rgba(168,85,247,.18);color:#c084fc;}
+  .ck{position:absolute;top:7px;right:7px;width:17px;height:17px;background:var(--accent);border-radius:50%;display:none;align-items:center;justify-content:center;font-size:9px;color:#fff;}
+  .vcard.sel .ck{display:flex;}
+
+  /* audio grid */
+  .agrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px;}
+  .acard{background:var(--surface);border:2px solid var(--border);border-radius:10px;padding:13px 14px;cursor:pointer;transition:all .14s;display:flex;align-items:center;gap:10px;position:relative;}
+  .acard:hover{border-color:rgba(46,204,113,.3);background:rgba(46,204,113,.03);}
+  .acard.sel{border-color:var(--green);background:rgba(46,204,113,.07);}
+  .aicon{width:32px;height:32px;border-radius:8px;background:rgba(46,204,113,.12);display:grid;place-items:center;font-size:14px;flex-shrink:0;}
+  .ainfo{flex:1;}
+  .aformat{font-family:var(--mono);font-size:13px;font-weight:700;}
+  .aquality{font-size:10px;color:var(--muted);margin-top:2px;}
+  .acard .ck{top:6px;right:6px;background:var(--green);}
+  .acard.sel .ck{display:flex;}
+
+  /* selected strip */
+  #sel-strip{background:rgba(255,59,59,.06);border:1px solid rgba(255,59,59,.15);border-radius:8px;padding:9px 14px;margin-bottom:11px;font-size:12px;color:var(--muted);display:none;}
+  #sel-strip b{color:var(--text);}
+
+  /* dl bar */
+  .dl-bar{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .dir-pill{flex:1;min-width:160px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--muted);font-family:var(--mono);font-size:11px;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;}
+  .dir-pill span{overflow:hidden;text-overflow:ellipsis;}
+  .btn-dl{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:8px;padding:10px 28px;font-family:var(--sans);font-weight:700;font-size:14px;cursor:pointer;transition:all .18s;white-space:nowrap;}
+  .btn-dl:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(255,59,59,.4);}
+  .btn-dl:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none;}
+
+  /* progress */
+  #prog{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-top:12px;}
+  .phd{font-weight:600;font-size:13px;margin-bottom:11px;display:flex;align-items:center;gap:8px;}
+  .spin{width:13px;height:13px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .btrack{background:var(--surface);border-radius:6px;height:7px;overflow:hidden;margin-bottom:10px;}
+  .bfill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:6px;width:0%;transition:width .4s ease;position:relative;overflow:hidden;}
+  .bfill::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent);animation:sh 1.5s infinite;}
+  @keyframes sh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+  .pstats{display:flex;gap:18px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:11px;}
+  .pstats b{color:var(--text);}
+  #logbox{background:#0c0c12;border:1px solid var(--border);border-radius:8px;padding:10px 13px;font-family:var(--mono);font-size:11px;color:var(--muted);max-height:130px;overflow-y:auto;line-height:1.75;}
+  .lok{color:var(--green);} .lerr{color:#ff5555;} .linf{color:var(--blue);}
+
+  .done-card{margin-top:11px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;background:rgba(46,204,113,.07);border:1px solid rgba(46,204,113,.2);border-radius:10px;padding:12px 16px;}
+  .done-txt{font-size:13px;font-weight:600;color:var(--green);}
+  .btn-open{background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.3);color:var(--green);border-radius:7px;padding:7px 15px;font-family:var(--sans);font-weight:600;font-size:12px;cursor:pointer;transition:all .18s;}
+  .btn-open:hover{background:rgba(46,204,113,.25);}
+
+  .err-box{background:rgba(255,59,59,.07);border:1px solid rgba(255,59,59,.25);border-radius:10px;padding:11px 15px;margin-top:10px;font-size:12px;color:#ff8080;line-height:1.5;word-break:break-word;}
+
+  #empty{text-align:center;padding:56px 20px;color:var(--muted);}
+  #empty .ei{font-size:46px;margin-bottom:12px;opacity:.4;}
+  #empty h2{font-size:17px;font-weight:600;color:var(--text);margin-bottom:6px;}
+  #empty p{font-size:13px;line-height:1.6;}
+
+  /* ── footer / dev credit ── */
+  footer{position:relative;z-index:5;border-top:1px solid var(--border);background:rgba(10,10,15,.8);padding:18px 40px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+  .footer-left{display:flex;align-items:center;gap:10px;}
+  .footer-logo{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--muted);}
+  .footer-logo span{color:var(--accent);}
+  .footer-sep{color:var(--border);}
+  .footer-credit{font-size:12px;color:var(--muted);}
+  .footer-credit b{color:var(--text);}
+  .footer-credit a{color:var(--accent);text-decoration:none;font-weight:600;}
+  .footer-credit a:hover{text-decoration:underline;}
+  .footer-right{font-family:var(--mono);font-size:10px;color:#333;letter-spacing:.5px;}
+  .footer-tag{display:inline-flex;align-items:center;gap:5px;background:rgba(255,59,59,.07);border:1px solid rgba(255,59,59,.15);border-radius:6px;padding:3px 10px;font-family:var(--mono);font-size:10px;color:var(--muted);}
+
+  @media(max-width:580px){
+    header{padding:14px 16px;} main{padding:20px 12px 30px;}
+    .vrow{flex-direction:column;} .thumb{width:100%;height:170px;}
+    .vgrid{grid-template-columns:repeat(2,1fr);}
+    .agrid{grid-template-columns:1fr;}
+    footer{padding:14px 16px; flex-direction:column; align-items:flex-start;}
+  }
+</style>
+</head>
+<body>
+
+<!-- header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">▶</div>
+    <div class="logo-text">YT<span>Grab</span></div>
+  </div>
+  <div class="hright">
+    <span class="version">v2.0</span>
+    <div class="badge">● LOCAL</div>
+  </div>
+</header>
+
+<main>
+
+  <!-- 01 URL -->
+  <div class="url-wrap">
+    <div class="slabel">01 — Paste Link</div>
+    <div class="url-box">
+      <input id="url-input" type="text" placeholder="https://youtube.com/watch?v=... or youtu.be/..." autocomplete="off" spellcheck="false">
+      <button class="btn-fetch" id="btn-fetch" onclick="fetchInfo()">Fetch Info</button>
+    </div>
+  </div>
+
+  <!-- debug -->
+  <div id="dbg">
+    <div class="dbg-hd">
+      <span class="dbg-lbl">Debug Log</span>
+      <span class="dbg-tog" onclick="toggleDbg()">hide</span>
+    </div>
+    <div id="dbg-out">Ready.</div>
+  </div>
+
+  <!-- skeleton -->
+  <div id="skel">
+    <div class="skrow">
+      <div class="sk" style="width:176px;height:99px;flex-shrink:0;border-radius:8px;"></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:9px;padding-top:3px;">
+        <div class="sk" style="height:15px;width:76%;"></div>
+        <div class="sk" style="height:12px;width:42%;"></div>
+        <div class="sk" style="height:11px;width:58%;margin-top:4px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 02 video info -->
+  <div id="vcard" style="display:none;">
+    <div class="slabel" style="padding:15px 18px 0;margin-bottom:0;">02 — Video Info</div>
+    <div class="vrow">
+      <div class="thumb">
+        <img id="vthumb" src="" alt="">
+        <div class="tdur" id="vdur">—</div>
+      </div>
+      <div class="vmeta">
+        <div class="vtitle" id="vtitle">—</div>
+        <div class="vch"    id="vch">—</div>
+        <div class="vstats">
+          <div class="stat">👁 <b id="vviews">—</b> views</div>
+          <div class="stat">👍 <b id="vlikes">—</b></div>
+          <div class="stat">📅 <b id="vdate">—</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03 formats -->
+  <div id="fmt-section" style="display:none;">
+    <div class="slabel">03 — Choose Format</div>
+
+    <div class="sec-hd">🎬 VIDEO  <span>with audio · saves as MP4</span></div>
+    <div class="vgrid" id="vgrid"></div>
+
+    <div class="sec-hd">🎵 AUDIO ONLY  <span>extract audio track</span></div>
+    <div class="agrid" id="agrid"></div>
+
+    <div id="sel-strip">Selected: <b id="sel-label">—</b></div>
+
+    <div class="dl-bar">
+      <div class="dir-pill">📁 <span id="dir-disp">D:\Downloads\YTGrab</span></div>
+      <button class="btn-dl" id="btn-dl" onclick="startDownload()">⬇ Download</button>
+    </div>
+  </div>
+
+  <!-- progress -->
+  <div id="prog" style="display:none;">
+    <div class="phd">
+      <div class="spin" id="pspin"></div>
+      <span id="plabel">Preparing…</span>
+    </div>
+    <div class="btrack"><div class="bfill" id="pbar"></div></div>
+    <div class="pstats">
+      <div>Progress: <b id="ppct">0%</b></div>
+      <div>Speed: <b id="pspeed">—</b></div>
+      <div>ETA: <b id="peta">—</b></div>
+    </div>
+    <div id="logbox"></div>
+    <div id="done-area"></div>
+  </div>
+
+  <!-- empty -->
+  <div id="empty">
+    <div class="ei">🎬</div>
+    <h2>Ready to Grab</h2>
+    <p>Paste any YouTube link and click <strong>Fetch Info</strong><br>then pick a quality and hit Download.</p>
+  </div>
+
+</main>
+
+<!-- dev credit footer -->
+<footer>
+  <div class="footer-left">
+    <div class="footer-logo">YT<span>Grab</span></div>
+    <span class="footer-sep">·</span>
+    <div class="footer-credit">
+      Built by <b>Umar J</b>
+      
+    </div>
+  </div>
+  <div class="footer-right">
+    <span class="footer-tag">🐍 Python · yt-dlp · Flask</span>
+  </div>
+</footer>
+
+<script>
+var allFmts   = [];
+var allAudio  = [];
+var selFmt    = null;
+var curUrl    = '';
+var dlDir     = '';
+var pollTimer = null;
+var logSeen   = 0;
+var dbgHidden = false;
+
+// debug
+function dbg(cls,msg){
+  try{
+    var o=g('dbg-out'),l=document.createElement('div');
+    if(cls) l.className=cls;
+    l.textContent='['+new Date().toLocaleTimeString()+'] '+msg;
+    o.appendChild(l); o.scrollTop=o.scrollHeight;
+  }catch(e){}
+}
+function toggleDbg(){
+  dbgHidden=!dbgHidden;
+  g('dbg-out').style.display=dbgHidden?'none':'';
+  document.querySelector('.dbg-tog').textContent=dbgHidden?'show':'hide';
+}
+window.onerror=function(m,s,l){dbg('derr','JS ERR: '+m+' line '+l);return false;};
+
+// helpers
+function g(id){return document.getElementById(id);}
+function show(id){g(id).style.display='block';}
+function hide(id){g(id).style.display='none';}
+function txt(id,v){g(id).textContent=(v!=null&&v!=='')?String(v):'—';}
+function stopPoll(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}}
+function addLog(cls,msg){
+  var b=g('logbox'),l=document.createElement('div');
+  if(cls) l.className='l'+cls;
+  l.textContent='['+new Date().toLocaleTimeString()+'] '+msg;
+  b.appendChild(l); b.scrollTop=b.scrollHeight;
+}
+function clearLog(){g('logbox').innerHTML='';logSeen=0;}
+
+// fetch info
+function fetchInfo(){
+  var url=g('url-input').value.trim();
+  if(!url){g('url-input').style.outline='2px solid var(--accent)';setTimeout(function(){g('url-input').style.outline='';},900);return;}
+  curUrl=url; selFmt=null;
+  g('btn-fetch').disabled=true; g('btn-fetch').textContent='Fetching…';
+  hide('vcard'); hide('fmt-section'); hide('prog'); hide('empty'); show('skel');
+  dbg('dinf','Fetching: '+url);
+
+  fetch('/api/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:url})})
+  .then(function(r){dbg('dinf','HTTP '+r.status);return r.json();})
+  .then(function(d){
+    hide('skel');
+    g('btn-fetch').disabled=false; g('btn-fetch').textContent='Fetch Info';
+    if(d.error){dbg('derr',d.error);showErr(d.error);return;}
+    dbg('dok','Got: '+d.title+' | '+d.formats.length+' video formats');
+
+    try{g('vthumb').src=d.thumbnail||'';}catch(e){}
+    txt('vtitle',d.title); txt('vch',d.channel);
+    txt('vviews',d.view_count); txt('vlikes',d.like_count);
+    txt('vdate',d.upload_date); txt('vdur',d.duration);
+    txt('dir-disp',d.download_dir);
+    dlDir   = d.download_dir||'';
+    allFmts = Array.isArray(d.formats)?d.formats:[];
+    allAudio= Array.isArray(d.audio_presets)?d.audio_presets:[];
+
+    renderFormats();
+    show('vcard'); show('fmt-section');
+    hide('prog');
+    g('btn-dl').disabled=true;
+  })
+  .catch(function(e){
+    hide('skel');
+    g('btn-fetch').disabled=false; g('btn-fetch').textContent='Fetch Info';
+    dbg('derr','Failed: '+e.message); showErr(e.message);
+  });
+}
+
+// render
+function renderFormats(){
+  var vgrid=g('vgrid'),agrid=g('agrid');
+  vgrid.innerHTML=''; agrid.innerHTML='';
+  selFmt=null; g('btn-dl').disabled=true; hide('sel-strip');
+
+  // video
+  if(!allFmts.length){
+    vgrid.innerHTML='<div style="color:var(--muted);font-size:12px;grid-column:1/-1;padding:10px 0;">No video formats found.</div>';
+  } else {
+    for(var i=0;i<allFmts.length;i++){
+      (function(idx){
+        var f=allFmts[idx];
+        var res=f.label||f.height+'p';
+        var bc=f.badge==='4K'?'k4':(f.badge==='HD'?'hd':'sd');
+        var card=document.createElement('div');
+        card.className='vcard';
+        card.innerHTML=
+          '<div class="ck">✓</div>'+
+          '<div class="vc-res">'+res+'</div>'+
+          '<div class="vc-sub">MP4 · Video + Audio</div>'+
+          '<div class="vc-bot">'+
+            '<div class="vc-sz">'+(f.size||'')+'</div>'+
+            '<div class="vbadge '+bc+'">'+f.badge+'</div>'+
+          '</div>';
+        card.onclick=function(){
+          document.querySelectorAll('.vcard,.acard').forEach(function(c){c.classList.remove('sel');});
+          card.classList.add('sel');
+          selFmt=allFmts[idx];
+          g('btn-dl').disabled=false;
+          txt('sel-label',res+' MP4 — Video + Audio');
+          show('sel-strip');
+        };
+        vgrid.appendChild(card);
+      })(i);
+    }
+  }
+
+  // audio
+  var ICONS={'mp3':'🎵','m4a':'🎶','opus':'🎧'};
+  for(var j=0;j<allAudio.length;j++){
+    (function(idx){
+      var f=allAudio[idx];
+      var fn=(f.ext||'').toUpperCase();
+      var card=document.createElement('div');
+      card.className='acard';
+      card.innerHTML=
+        '<div class="ck">✓</div>'+
+        '<div class="aicon">'+(ICONS[f.ext]||'🎵')+'</div>'+
+        '<div class="ainfo">'+
+          '<div class="aformat">'+fn+'</div>'+
+          '<div class="aquality">Best quality</div>'+
+        '</div>';
+      card.onclick=function(){
+        document.querySelectorAll('.vcard,.acard').forEach(function(c){c.classList.remove('sel');});
+        card.classList.add('sel');
+        selFmt=allAudio[idx];
+        g('btn-dl').disabled=false;
+        txt('sel-label','Audio only · '+fn);
+        show('sel-strip');
+      };
+      agrid.appendChild(card);
+    })(j);
+  }
+}
+
+// download
+function startDownload(){
+  if(!selFmt){dbg('derr','No format selected');return;}
+  stopPoll(); logSeen=0;
+  show('prog');
+  g('btn-dl').disabled=true; g('done-area').innerHTML='';
+  g('pbar').style.width='0%'; txt('ppct','0%'); txt('pspeed','—'); txt('peta','—');
+  txt('plabel','Starting…'); g('pspin').style.display='block';
+  clearLog();
+  addLog('inf','Format: '+selFmt.label);
+
+  fetch('/api/download',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({url:curUrl,format_id:selFmt.id,ext:selFmt.ext,kind:selFmt.kind,out_dir:dlDir})
+  })
+  .then(function(r){return r.json();})
+  .then(function(d){
+    if(d.error){addLog('err',d.error);txt('plabel','✗ Error');g('pspin').style.display='none';g('btn-dl').disabled=false;return;}
+    dbg('dok','Job: '+d.job_id);
+    addLog('inf','Downloading — this may take a while for long videos…');
+    pollProgress(d.job_id);
+  })
+  .catch(function(e){addLog('err',e.message);g('pspin').style.display='none';g('btn-dl').disabled=false;});
+}
+
+// poll
+function pollProgress(jid){
+  stopPoll();
+  pollTimer=setInterval(function(){
+    fetch('/api/progress/'+jid)
+    .then(function(r){return r.json();})
+    .then(function(job){
+      var pct=job.pct||0;
+      g('pbar').style.width=pct+'%';
+      txt('ppct',job.pct_str||(pct+'%'));
+      txt('pspeed',job.speed||'—');
+      txt('peta',job.eta||'—');
+      if(job.status==='downloading'&&job.file) txt('plabel','Downloading: '+job.file);
+      else if(job.status==='downloading') txt('plabel','Downloading…');
+
+      var lines=Array.isArray(job.log)?job.log:[];
+      for(var i=logSeen;i<lines.length;i++){
+        var ln=lines[i];
+        addLog(ln.indexOf('✓')>=0?'ok':ln.indexOf('✗')>=0?'err':'',ln);
+      }
+      logSeen=lines.length;
+
+      if(job.status==='done'){
+        stopPoll();
+        g('pspin').style.display='none';
+        g('pbar').style.width='100%'; txt('ppct','100%'); txt('pspeed','—'); txt('peta','—');
+        txt('plabel','✓ Download complete!');
+        g('btn-dl').disabled=false;
+        var fd=job.out_dir||dlDir;
+        var dc=document.createElement('div'); dc.className='done-card';
+        var dt=document.createElement('div'); dt.className='done-txt'; dt.textContent='✓ Saved to D:\\Downloads\\YTGrab';
+        var ob=document.createElement('button'); ob.className='btn-open'; ob.textContent='📂 Open Folder';
+        ob.onclick=function(){openFolder(fd);};
+        dc.appendChild(dt); dc.appendChild(ob);
+        g('done-area').innerHTML=''; g('done-area').appendChild(dc);
+      }
+      if(job.status==='error'){
+        stopPoll();
+        g('pspin').style.display='none'; txt('plabel','✗ Download failed'); g('btn-dl').disabled=false;
+        var eb=document.createElement('div'); eb.className='err-box'; eb.textContent='⚠ '+(job.error||'Unknown error');
+        g('done-area').innerHTML=''; g('done-area').appendChild(eb);
+      }
+    })
+    .catch(function(e){dbg('derr','Poll: '+e.message);});
+  },900);
+}
+
+function openFolder(p){
+  fetch('/api/open_folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:p})}).catch(function(){});
+}
+
+function showErr(msg){
+  var e=g('empty');
+  e.innerHTML='<div class="ei">⚠</div><h2>Error</h2><div class="err-box" style="max-width:500px;margin:10px auto 0;">'+msg+'</div>';
+  show('empty');
+}
+
+g('url-input').addEventListener('keydown',function(e){if(e.key==='Enter') fetchInfo();});
+dbg('dok','YTGrab v2.0 — built by Umar J');
+</script>
+</body>
+</html>
